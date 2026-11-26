@@ -1,0 +1,13 @@
+name: MirTimeHide
+version: 1.0.0
+main: ru.mirtime.hide.MirTimeHide
+api-version: '1.21'
+authors: [Mir-Time]
+
+commands:
+  mthide:
+    description: Управление защитой команд MirTimeHide
+
+permissions:
+  mirtime.hide.bypass:
+    default: op
