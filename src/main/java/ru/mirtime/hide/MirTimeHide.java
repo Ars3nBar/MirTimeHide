@@ -98,7 +98,7 @@ public class MirTimeHide extends JavaPlugin implements Listener, CommandExecutor
         String raw = e.getMessage().trim();
         if (!raw.startsWith("/")) return;
 
-        String label = raw.substring(1).split("\\s+").toLowerCase();
+        String label = raw.substring(1).split("\\s+")[0].toLowerCase();
         if (label.equals("pl") || label.equals("plugins") || label.equals("bukkit:pl") || label.equals("bukkit:plugins")) {
             if (!allowed.contains("pl") && !allowed.contains("plugins")) {
                 e.setCancelled(true);
@@ -112,6 +112,7 @@ public class MirTimeHide extends JavaPlugin implements Listener, CommandExecutor
             p.sendMessage(blockedMsg);
         }
     }
+
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onCommandSend(PlayerCommandSendEvent e) {
