@@ -21,9 +21,12 @@ import java.util.regex.Pattern;
 
 public class MirTimeHide extends JavaPlugin implements Listener, CommandExecutor {
 
+    private final Set<String> allowed = new HashSet<>();
     private final Set<String> blocked = new HashSet<>();
+    private boolean blockAllByDefault;
     private boolean hideNamespaced;
     private String blockedMsg;
+    private String plMsg;
 
     @Override
     public void onEnable() {
@@ -34,20 +37,30 @@ public class MirTimeHide extends JavaPlugin implements Listener, CommandExecutor
             getCommand("mthide").setExecutor(this);
         }
         Bukkit.getPluginManager().registerEvents(this, this);
-        getLogger().info("MirTimeHide v1.0.0 (Защита команд и очистка Tab) запущен!");
+        getLogger().info("MirTimeHide v1.0.0 (Белый/чёрный список команд Mir-Time) запущен!");
     }
 
     private void loadSettings() {
         reloadConfig();
+        allowed.clear();
         blocked.clear();
-        List<String> list = getConfig().getStringList("blocked-commands");
-        for (String s : list) {
-            if (s != null && !s.isBlank()) {
-                blocked.add(s.toLowerCase().trim());
+        blockAllByDefault = false;
+
+        List<String> list = getConfig().getStringList("commands");
+        for (String raw : list) {
+            if (raw == null || raw.isBlank()) continue;
+            String s = raw.toLowerCase().trim();
+            if (s.equals("*")) {
+                blockAllByDefault = true;
+            } else if (s.startsWith("!")) {
+                allowed.add(s.substring(1).trim());
+            } else {
+                blocked.add(s);
             }
         }
         hideNamespaced = getConfig().getBoolean("hide-namespaced-commands", true);
         blockedMsg = color(getConfig().getString("blocked-message", "&#0055ff⚡ &#00E5FFMIR-TIME &8» &cНеизвестная или недоступная команда!"));
+        plMsg = color(getConfig().getString("pl-message", "&fPlugins (0):"));
     }
 
     @Override
@@ -61,6 +74,22 @@ public class MirTimeHide extends JavaPlugin implements Listener, CommandExecutor
         return true;
     }
 
+    private boolean isCommandBlocked(String rawLabel) {
+        String label = rawLabel.toLowerCase();
+        String base = label.contains(":") ? label.substring(label.indexOf(':') + 1) : label;
+
+        if (hideNamespaced && label.contains(":")) {
+            return !allowed.contains(label);
+        }
+        if (allowed.contains(label) || allowed.contains(base)) {
+            return false;
+        }
+        if (blocked.contains(label) || blocked.contains(base)) {
+            return true;
+        }
+        return blockAllByDefault;
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onCommandPreprocess(PlayerCommandPreprocessEvent e) {
         Player p = e.getPlayer();
@@ -70,9 +99,15 @@ public class MirTimeHide extends JavaPlugin implements Listener, CommandExecutor
         if (!raw.startsWith("/")) return;
 
         String label = raw.substring(1).split("\\s+").toLowerCase();
-        String baseLabel = label.contains(":") ? label.substring(label.indexOf(':') + 1) : label;
+        if (label.equals("pl") || label.equals("plugins") || label.equals("bukkit:pl") || label.equals("bukkit:plugins")) {
+            if (!allowed.contains("pl") && !allowed.contains("plugins")) {
+                e.setCancelled(true);
+                p.sendMessage(plMsg);
+                return;
+            }
+        }
 
-        if ((hideNamespaced && label.contains(":")) || blocked.contains(label) || blocked.contains(baseLabel)) {
+        if (isCommandBlocked(label)) {
             e.setCancelled(true);
             p.sendMessage(blockedMsg);
         }
@@ -83,11 +118,7 @@ public class MirTimeHide extends JavaPlugin implements Listener, CommandExecutor
         Player p = e.getPlayer();
         if (p.hasPermission("mirtime.hide.bypass")) return;
 
-        e.getCommands().removeIf(cmd -> {
-            String lower = cmd.toLowerCase();
-            String base = lower.contains(":") ? lower.substring(lower.indexOf(':') + 1) : lower;
-            return (hideNamespaced && lower.contains(":")) || blocked.contains(lower) || blocked.contains(base);
-        });
+        e.getCommands().removeIf(this::isCommandBlocked);
     }
 
     public static String color(String text) {
